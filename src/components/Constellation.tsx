@@ -16,8 +16,8 @@ export default function Constellation({
     H = 150,
     pad = 26,
     maxShow = 70;
-  const days = checkIns.slice().sort();
-  const show = days.slice(-maxShow);
+  // checkIns is sorted ascending per the ResolutionWithCheckIns contract.
+  const show = checkIns.slice(-maxShow);
   const m = show.length;
   const rng = mulberry32(hashStr(id));
 

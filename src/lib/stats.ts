@@ -36,6 +36,12 @@ export function fmtDate(k: string): string {
   });
 }
 
+/** Dec 31 of the given date's year (default: now), as a YYYY-MM-DD key.
+ *  Single source of truth for when a future-self letter unseals. */
+export function yearEndKey(d: Date = new Date()): string {
+  return toKey(new Date(d.getFullYear(), 11, 31));
+}
+
 export function currentStreak(set: Set<string>): { streak: number; grace: number } {
   let streak = 0;
   let grace = 0;

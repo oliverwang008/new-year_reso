@@ -34,19 +34,20 @@ export async function updateSession(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
 
-  // Not signed in and trying to reach the app → go to login.
-  if (!user && path.startsWith("/app")) {
+  // Redirect while preserving any session cookies getUser() refreshed onto `response`.
+  const redirectTo = (pathname: string) => {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    return NextResponse.redirect(url);
-  }
+    url.pathname = pathname;
+    const redirect = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
+  };
+
+  // Not signed in and trying to reach the app → go to login.
+  if (!user && path.startsWith("/app")) return redirectTo("/login");
 
   // Already signed in and on the login page → go to the app.
-  if (user && path === "/login") {
-    const url = request.nextUrl.clone();
-    url.pathname = "/app";
-    return NextResponse.redirect(url);
-  }
+  if (user && path === "/login") return redirectTo("/app");
 
   return response;
 }

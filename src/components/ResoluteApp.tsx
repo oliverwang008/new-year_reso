@@ -13,7 +13,7 @@ import { CATEGORIES, CUES, TITLE_SUGGESTIONS, categoryById } from "@/lib/catalog
 import { TIERS, PRO_PERKS } from "@/lib/tiers";
 import type { Plan, ResolutionWithCheckIns, Letter, TabId, WindowId } from "@/lib/types";
 import {
-  todayKey, toKey, parseKey, addDays, dayDiff, fmtDate,
+  todayKey, parseKey, addDays, dayDiff, fmtDate, yearEndKey,
   currentStreak, longestStreak, windowRange, completion, nextMilestone,
 } from "@/lib/stats";
 
@@ -61,7 +61,9 @@ export default function ResoluteApp({
   const load = useCallback(async () => {
     const [{ data: res }, { data: ci }, { data: ltr }] = await Promise.all([
       supabase.from("resolutions").select("*").eq("archived", false).order("created_at", { ascending: true }),
-      supabase.from("check_ins").select("resolution_id,day"),
+      // Explicit bound + order so stats never compute on a silently-truncated page.
+      // 20k rows ≈ 55 years of daily check-ins across the max 5 resolutions.
+      supabase.from("check_ins").select("resolution_id,day").order("day", { ascending: true }).range(0, 19999),
       supabase.from("letters").select("*").eq("user_id", userId).maybeSingle(),
     ]);
     const map = new Map<string, string[]>();
@@ -115,8 +117,7 @@ export default function ResoluteApp({
     }
     setResolutions((list) => [...list, newRes]);
     if (d.letter.trim() && !letter) {
-      const dec31 = new Date(new Date().getFullYear(), 11, 31);
-      const row2: Letter = { user_id: userId, body: d.letter.trim(), sealed_until: toKey(dec31) };
+      const row2: Letter = { user_id: userId, body: d.letter.trim(), sealed_until: yearEndKey() };
       const { data: l } = await supabase.from("letters").upsert(row2, { onConflict: "user_id" }).select().single();
       if (l) setLetter(l);
     }
@@ -137,11 +138,13 @@ export default function ResoluteApp({
 
   const exportData = useCallback(() => {
     const blob = new Blob([JSON.stringify({ resolutions, letter, plan }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = "resolute-data.json";
     a.click();
-    URL.revokeObjectURL(a.href);
+    // Defer revoke so the browser has read the blob before the URL is freed.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, [resolutions, letter, plan]);
 
   const signOut = useCallback(async () => {
@@ -558,8 +561,8 @@ function ReflectView({
   const total = resolutions.reduce((s, r) => s + r.checkIns.length, 0);
   let best = 0, bestTitle = "—";
   resolutions.forEach((r) => { const l = longestStreak(new Set(r.checkIns)); if (l > best) { best = l; bestTitle = r.title; } });
-  const dec31 = new Date(new Date().getFullYear(), 11, 31);
-  const sealed = !!letter && dayDiff(todayKey(), toKey(dec31)) > 0;
+  // Honor the letter's stored unseal date, so a letter from a prior year opens on time.
+  const sealed = !!letter?.sealed_until && dayDiff(todayKey(), letter.sealed_until) > 0;
 
   return (
     <>
