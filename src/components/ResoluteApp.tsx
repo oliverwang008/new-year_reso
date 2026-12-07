@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useRouter } from "next/navigation";
 import {
   Sparkle, Settings, Moon, Sun, Plus, Check, Flame, Feather, Star,
@@ -438,7 +438,7 @@ function ProgressView({
           Consistency
           <span className="legend">
             <span><i style={{ background: "var(--bg-2)" }} />missed</span>
-            <span><i style={{ background: "var(--star)" }} />done ({anyLabel})</span>
+            <span><i style={{ background: "var(--ok)" }} />done ({anyLabel})</span>
           </span>
         </h3>
         <Heatmap set={set} />
@@ -477,6 +477,15 @@ function MilestoneRing({ streak, target }: { streak: number; target: number }) {
 }
 
 function Heatmap({ set }: { set: Set<string> }) {
+  // The grid spans ~53 weeks and overflows horizontally. Open it scrolled to
+  // the most recent day (right edge) so today's check-ins are visible, instead
+  // of landing on a year ago where everything is empty.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [set]);
+
   const end = todayKey();
   // Start 364 days back, then align to the preceding Sunday so rows are weekdays.
   let start = addDays(end, -364);
@@ -494,7 +503,9 @@ function Heatmap({ set }: { set: Set<string> }) {
       }
       week++;
     }
-    const future = dayDiff(cur, end) > 0;
+    // dayDiff(cur, end) = end − cur, so it is NEGATIVE only when cur is after
+    // today. A day is "future" (dim, uncounted) only then — past days stay lit.
+    const future = dayDiff(cur, end) < 0;
     const done = set.has(cur);
     if (done && !future) total++;
     cells.push(
@@ -508,7 +519,7 @@ function Heatmap({ set }: { set: Set<string> }) {
   }
   return (
     <>
-      <div className="cal-scroll">
+      <div className="cal-scroll" ref={scrollRef}>
         <div className="cal-months">
           {months.map((mo, i) => {
             const next = months[i + 1] ? months[i + 1].w : week;
