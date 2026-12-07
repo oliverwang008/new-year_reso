@@ -306,7 +306,7 @@ function TodayView({
         const cat = categoryById(r.category);
         const CatIcon = cat.Icon;
         return (
-          <article className="card" key={r.id}>
+          <article className={`card ${done ? "done" : ""}`} key={r.id}>
             <div className="card-head">
               <div>
                 <div className="res-title">{r.title}</div>
