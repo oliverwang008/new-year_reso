@@ -13,7 +13,7 @@ import { CATEGORIES, CUES, TITLE_SUGGESTIONS, categoryById } from "@/lib/catalog
 import { TIERS, PRO_PERKS } from "@/lib/tiers";
 import type { Plan, ResolutionWithCheckIns, Letter, TabId, WindowId } from "@/lib/types";
 import {
-  todayKey, parseKey, addDays, dayDiff, fmtDate, yearEndKey,
+  todayKey, toKey, parseKey, addDays, dayDiff, fmtDate, yearEndKey,
   currentStreak, longestStreak, windowRange, completion, nextMilestone,
 } from "@/lib/stats";
 
@@ -487,8 +487,14 @@ function Heatmap({ set }: { set: Set<string> }) {
   }, [set]);
 
   const end = todayKey();
-  // Start 364 days back, then align to the preceding Sunday so rows are weekdays.
-  let start = addDays(end, -364);
+  // Begin at whichever is closer to today: 6 months ago, or Jan 1 of this year
+  // (when resolutions begin). Early in the year Jan 1 wins; later, 6 months does.
+  const now = parseKey(end);
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
+  const jan1 = new Date(now.getFullYear(), 0, 1);
+  const begin = sixMonthsAgo > jan1 ? sixMonthsAgo : jan1;
+  // Align to the preceding Sunday so rows read as weekdays.
+  let start = toKey(begin);
   start = addDays(start, -parseKey(start).getDay());
 
   const cells: ReactElement[] = [];
@@ -530,7 +536,8 @@ function Heatmap({ set }: { set: Set<string> }) {
         <div className="cal">{cells}</div>
       </div>
       <p className="faint" style={{ margin: "10px 0 0", fontSize: 12 }}>
-        {total} active day{total === 1 ? "" : "s"} in the last year.
+        {total} active day{total === 1 ? "" : "s"} since{" "}
+        {begin.toLocaleDateString(undefined, { month: "short", day: "numeric" })}.
       </p>
     </>
   );
